@@ -1,0 +1,652 @@
+{
+  "source": "http://omawww.sat.gob.mx/tramitesyservicios/Paginas/documentos/catCFDI_V_4_20261120.xls",
+  "downloaded": "2026-11-24",
+  "sha256": "b8c156b356d378ab1f31b319a74b8caf04267b33edf04c910b9715474af96571",
+  "uses": [
+    {
+      "code": "G01",
+      "name": "Adquisición de mercancías.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "G02",
+      "name": "Devoluciones, descuentos o bonificaciones.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "616",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "G03",
+      "name": "Gastos en general.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "I01",
+      "name": "Construcciones.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "I02",
+      "name": "Mobiliario y equipo de oficina por inversiones.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "I03",
+      "name": "Equipo de transporte.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "I04",
+      "name": "Equipo de computo y accesorios.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "I05",
+      "name": "Dados, troqueles, moldes, matrices y herramental.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "I06",
+      "name": "Comunicaciones telefónicas.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "I07",
+      "name": "Comunicaciones satelitales.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "I08",
+      "name": "Otra maquinaria y equipo.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "606",
+        "612",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "D01",
+      "name": "Honorarios médicos, dentales y gastos hospitalarios.",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605",
+        "606",
+        "608",
+        "611",
+        "612",
+        "614",
+        "607",
+        "615",
+        "625"
+      ]
+    },
+    {
+      "code": "D02",
+      "name": "Gastos médicos por incapacidad o discapacidad.",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605",
+        "606",
+        "608",
+        "611",
+        "612",
+        "614",
+        "607",
+        "615",
+        "625"
+      ]
+    },
+    {
+      "code": "D03",
+      "name": "Gastos funerales.",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605",
+        "606",
+        "608",
+        "611",
+        "612",
+        "614",
+        "607",
+        "615",
+        "625"
+      ]
+    },
+    {
+      "code": "D04",
+      "name": "Donativos.",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605",
+        "606",
+        "608",
+        "611",
+        "612",
+        "614",
+        "607",
+        "615",
+        "625"
+      ]
+    },
+    {
+      "code": "D05",
+      "name": "Intereses reales efectivamente pagados por créditos hipotecarios (casa habitación).",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605",
+        "606",
+        "608",
+        "611",
+        "612",
+        "614",
+        "607",
+        "615",
+        "625"
+      ]
+    },
+    {
+      "code": "D06",
+      "name": "Aportaciones voluntarias al SAR.",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605",
+        "606",
+        "608",
+        "611",
+        "612",
+        "614",
+        "607",
+        "615",
+        "625"
+      ]
+    },
+    {
+      "code": "D07",
+      "name": "Primas por seguros de gastos médicos.",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605",
+        "606",
+        "608",
+        "611",
+        "612",
+        "614",
+        "607",
+        "615",
+        "625"
+      ]
+    },
+    {
+      "code": "D08",
+      "name": "Gastos de transportación escolar obligatoria.",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605",
+        "606",
+        "608",
+        "611",
+        "612",
+        "614",
+        "607",
+        "615",
+        "625"
+      ]
+    },
+    {
+      "code": "D09",
+      "name": "Depósitos en cuentas para el ahorro, primas que tengan como base planes de pensiones.",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605",
+        "606",
+        "608",
+        "611",
+        "612",
+        "614",
+        "607",
+        "615",
+        "625"
+      ]
+    },
+    {
+      "code": "D10",
+      "name": "Pagos por servicios educativos (colegiaturas).",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605",
+        "606",
+        "608",
+        "611",
+        "612",
+        "614",
+        "607",
+        "615",
+        "625"
+      ]
+    },
+    {
+      "code": "S01",
+      "name": "Sin efectos fiscales.",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "605",
+        "606",
+        "608",
+        "610",
+        "611",
+        "612",
+        "614",
+        "616",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "607",
+        "615",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "CP01",
+      "name": "Pagos",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "601",
+        "603",
+        "605",
+        "606",
+        "608",
+        "610",
+        "611",
+        "612",
+        "614",
+        "616",
+        "620",
+        "621",
+        "622",
+        "623",
+        "624",
+        "607",
+        "615",
+        "625",
+        "626"
+      ]
+    },
+    {
+      "code": "CN01",
+      "name": "Nómina",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null,
+      "regimes": [
+        "605"
+      ]
+    }
+  ],
+  "regimes": [
+    {
+      "code": "601",
+      "name": "General de Ley Personas Morales",
+      "physical": false,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "603",
+      "name": "Personas Morales con Fines no Lucrativos",
+      "physical": false,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "605",
+      "name": "Sueldos y Salarios e Ingresos Asimilados a Salarios",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "606",
+      "name": "Arrendamiento",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "607",
+      "name": "Régimen de Enajenación o Adquisición de Bienes",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "608",
+      "name": "Demás ingresos",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "610",
+      "name": "Residentes en el Extranjero sin Establecimiento Permanente en México",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "611",
+      "name": "Ingresos por Dividendos (socios y accionistas)",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "612",
+      "name": "Personas Físicas con Actividades Empresariales y Profesionales",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "614",
+      "name": "Ingresos por intereses",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "615",
+      "name": "Régimen de los ingresos por obtención de premios",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "616",
+      "name": "Sin obligaciones fiscales",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "620",
+      "name": "Sociedades Cooperativas de Producción que optan por diferir sus ingresos",
+      "physical": false,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "621",
+      "name": "Incorporación Fiscal",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "622",
+      "name": "Actividades Agrícolas, Ganaderas, Silvícolas y Pesqueras",
+      "physical": false,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "623",
+      "name": "Opcional para Grupos de Sociedades",
+      "physical": false,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "624",
+      "name": "Coordinados",
+      "physical": false,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "625",
+      "name": "Régimen de las Actividades Empresariales con ingresos a través de Plataformas Tecnológicas",
+      "physical": true,
+      "moral": false,
+      "from": "2022-01-01",
+      "until": null
+    },
+    {
+      "code": "626",
+      "name": "Régimen Simplificado de Confianza",
+      "physical": true,
+      "moral": true,
+      "from": "2022-01-01",
+      "until": null
+    }
+  ]
+}

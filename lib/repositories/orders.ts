@@ -13,7 +13,8 @@ import {
 
 export async function getOrderDetailsRepository(orderNumber: string) {
   if (DEMO_MODE) {
-    return demoOrdersByNumber.get(orderNumber) || null;
+    const order = demoOrdersByNumber.get(orderNumber);
+    return order ? { ...order, checkoutRecord: null } : null;
   }
 
   if (!DATABASE_ENABLED) {
@@ -26,6 +27,7 @@ export async function getOrderDetailsRepository(orderNumber: string) {
       items: true,
       customer: true,
       payment: true,
+      checkoutRecord: true,
     },
   });
 }
@@ -50,7 +52,8 @@ export async function listAdminOrdersRepository() {
 
 export async function getAdminOrderByIdRepository(id: string) {
   if (DEMO_MODE) {
-    return demoOrdersById.get(id) || null;
+    const order = demoOrdersById.get(id);
+    return order ? { ...order, checkoutRecord: null } : null;
   }
 
   if (!DATABASE_ENABLED) {
@@ -60,6 +63,7 @@ export async function getAdminOrderByIdRepository(id: string) {
   return prisma.order.findUnique({
     where: { id },
     include: {
+      checkoutRecord: true,
       customer: true,
       items: true,
       payment: {

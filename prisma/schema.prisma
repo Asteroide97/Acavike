@@ -88,6 +88,7 @@ model Customer {
   level       CustomerLevel @default(BRONZE)
   orders      Order[]
   quotes      Quote[]
+  fiscalProfile CustomerFiscalProfile?
   createdAt   DateTime    @default(now())
 }
 
@@ -212,8 +213,37 @@ model Order {
   notes           String?
   items           OrderItem[]
   payment         TransferPayment?
+  checkoutRecord  CheckoutRecord?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
+}
+
+model CheckoutRecord {
+  idempotencyKey String @id
+  orderId String @unique
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  cartId String
+  actorUserId String?
+  sessionHash String
+  merchandiseGross Decimal @db.Decimal(10, 2)
+  shippingStatus String @default("PENDING")
+  shippingCost Decimal? @db.Decimal(10, 2)
+  snapshot Json
+  billingStatus String @default("NOT_REQUESTED")
+  invoicedAt DateTime?
+  invoicedBy String?
+  invoiceReference String?
+  version Int @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([cartId])
+}
+
+model CustomerFiscalProfile {
+  customerId String @id
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  data Json
+  updatedAt DateTime @updatedAt
 }
 
 model OrderItem {

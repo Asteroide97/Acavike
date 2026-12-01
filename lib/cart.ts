@@ -5,7 +5,7 @@ import { DATABASE_ENABLED, DEMO_MODE } from "@/lib/config";
 import { demoCart, demoProductsById, type DemoProductRecord } from "@/lib/demo-data";
 import { productImageSelect } from "@/lib/product-images";
 import { prisma } from "@/lib/prisma";
-import { calculateTaxes } from "@/lib/site";
+import { purchaseTotals } from "@/lib/sales";
 
 type DemoCartCookieItem = {
   productId: string;
@@ -405,12 +405,14 @@ export function getCartTotals(
       const quantity = Math.max(0, toSafeInteger(item?.quantity, 0));
       return sum + unitPrice * quantity;
     }, 0) ?? 0;
-  const { tax, total } = calculateTaxes(subtotal, discount);
+  const amounts = purchaseTotals(cart?.items ?? [], discount);
+  const { tax, total } = amounts;
   const itemsCount =
     cart?.items.reduce((sum, item) => sum + Math.max(0, toSafeInteger(item?.quantity, 0)), 0) ?? 0;
 
   return {
     subtotal: toSafeMoney(subtotal, 0),
+    net: amounts.net,
     tax: toSafeMoney(tax, 0),
     discount: toSafeMoney(discount, 0),
     total: toSafeMoney(total, 0),

@@ -3,6 +3,11 @@ import { logAuditEntry } from "@/lib/audit";
 import { DATABASE_ENABLED, DEMO_MODE } from "@/lib/config";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
+import { cookies } from "next/headers";
+import { getCurrentUser } from "@/lib/auth";
+import { CART_COOKIE } from "@/lib/constants";
+import { checkoutSessionHash } from "@/lib/repositories/checkout";
+import { referenceObject } from "@/lib/sales";
 
 export const TRANSFER_RECEIPT_MAX_SIZE_BYTES = 5 * 1024 * 1024;
 export const TRANSFER_RECEIPT_ALLOWED_MIME_TYPES = new Set([
@@ -17,6 +22,7 @@ type TransferReceiptErrorCode =
   | "invalid-type"
   | "too-large"
   | "order-not-found"
+  | "order-pending"
   | "blob";
 
 type TransferReceiptUploadResult =
@@ -60,6 +66,8 @@ export function getTransferReceiptErrorMessage(code?: string | null) {
       return "El comprobante excede el límite de 5 MB.";
     case "order-not-found":
       return "No encontramos el pedido o su registro de pago.";
+    case "order-pending":
+      return "El pedido aún no tiene importe y pago confirmados. No realices una transferencia.";
     case "blob":
       return "No se pudo subir el comprobante. Blob no está configurado o la carga falló.";
     default:
@@ -125,7 +133,7 @@ export async function processTransferReceiptUpload(input: {
 
   const order = await prisma.order.findUnique({
     where: { orderNumber },
-    include: { payment: true },
+    include: { payment: true, checkoutRecord: true, customer: true },
   });
 
   if (!order?.payment) {
@@ -134,6 +142,14 @@ export async function processTransferReceiptUpload(input: {
       code: "order-not-found",
       message: getTransferReceiptErrorMessage("order-not-found"),
     };
+  }
+
+  const user = await getCurrentUser();
+  const sessionId = (await cookies()).get(CART_COOKIE)?.value;
+  const owns = user ? ["ADMIN", "SUPERADMIN"].includes(user.role) || user.customer?.id === order.customerId : order.checkoutRecord && sessionId && order.checkoutRecord.sessionHash === checkoutSessionHash(sessionId);
+  if (!owns) return { ok: false, code: "order-not-found", message: getTransferReceiptErrorMessage("order-not-found") };
+  if (!order.checkoutRecord || order.checkoutRecord.shippingStatus !== "CONFIRMED" || referenceObject(order.checkoutRecord.snapshot).paymentReady !== true) {
+    return { ok: false, code: "order-pending", message: getTransferReceiptErrorMessage("order-pending") };
   }
 
   try {
@@ -158,7 +174,7 @@ export async function processTransferReceiptUpload(input: {
       action: "TRANSFER_RECEIPT_UPLOADED",
       entity: "order",
       entityId: order.id,
-      metadata: { orderNumber, receiptUrl },
+      metadata: { orderNumber },
     });
 
     return {

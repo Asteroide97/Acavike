@@ -1,6 +1,7 @@
 "use server";
 
 import { compare, hash } from "bcrypt";
+import { Prisma } from "@prisma/client";
 import { createSession, destroySession } from "@/lib/auth";
 import { logAuditEntry } from "@/lib/audit";
 import { DATABASE_CONFIG_ERROR, DATABASE_ENABLED, DEMO_MODE } from "@/lib/config";
@@ -13,7 +14,7 @@ type LoginActionResult =
   | { success: true; redirectTo: string };
 
 type RegisterActionResult =
-  | { success: false; error: string }
+  | { success: false; error: string; fieldErrors?: Record<string, string[]> }
   | { success: true; redirectTo: string };
 
 export async function loginAction(input: unknown): Promise<LoginActionResult> {
@@ -84,6 +85,7 @@ export async function registerAction(input: unknown): Promise<RegisterActionResu
     return {
       success: false,
       error: parsed.error.issues[0]?.message ?? "No fue posible crear la cuenta.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
 
@@ -108,12 +110,17 @@ export async function registerAction(input: unknown): Promise<RegisterActionResu
     return {
       success: false,
       error: "Ya existe una cuenta con ese correo. Inicia sesion para continuar.",
+      fieldErrors: { email: ["Ya existe una cuenta con este correo."] },
     };
   }
 
   const passwordHash = await hash(parsed.data.password, 10);
 
-  const user = await prisma.user.create({
+  try {
+  const previousCustomer = await prisma.customer.findUnique({ where: { email }, select: { id: true } });
+  if (previousCustomer) return { success: false, error: "Este correo tiene operaciones previas. Contacta a soporte para vincularlo de forma segura.", fieldErrors: { email: ["Contacta a soporte para recuperar o vincular este correo."] } };
+  const user = await prisma.$transaction(async tx => {
+  const created = await tx.user.create({
     data: {
       name: parsed.data.name,
       email,
@@ -123,27 +130,32 @@ export async function registerAction(input: unknown): Promise<RegisterActionResu
         create: {
           name: parsed.data.name,
           companyName: parsed.data.companyName,
-          rfc: parsed.data.rfc || null,
           email,
           phone: parsed.data.phone,
-          address: parsed.data.address,
         },
       },
     },
   });
-
-  await createSession({ id: user.id, role: user.role });
-  await logAuditEntry({
-    userId: user.id,
+  await tx.auditLog.create({ data: {
+    userId: created.id,
     action: "REGISTER",
     entity: "user",
-    entityId: user.id,
+    entityId: created.id,
+    metadata: { termsAccepted: true, privacyAccepted: true, source: "registration" },
+  } });
+  return created;
   });
+
+  await createSession({ id: user.id, role: user.role });
 
   return {
     success: true,
     redirectTo: "/mi-cuenta",
   };
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { success: false, error: "Este correo ya está registrado.", fieldErrors: { email: ["Este correo ya está registrado."] } };
+    return { success: false, error: "No fue posible crear la cuenta. Tus datos siguen en el formulario; vuelve a intentarlo." };
+  }
 }
 
 export async function logoutAction() {

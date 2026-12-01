@@ -1,6 +1,7 @@
 "use server";
 
-import type { OrderStatus } from "@prisma/client";
+import type { OrderStatus, Prisma } from "@prisma/client";
+import { referenceObject, saleRulesSchema } from "@/lib/sales";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -25,9 +26,28 @@ import { notifyOrderGenerated, notifyPaymentApproved } from "@/lib/notifications
 import { getBankSettings, makeOrderNumber, makeQuoteNumber } from "@/lib/site";
 import { parseCheckbox, parseLines, slugify, toNumber, toStringValue } from "@/lib/utils";
 
-function redirectWithMessage(path: string, params: Record<string, string>) {
+function redirectWithMessage(path: string, params: Record<string, string>): never {
   const searchParams = new URLSearchParams(params);
   redirect(`${path}?${searchParams.toString()}`);
+}
+
+export async function saveSaleRulesAction(formData: FormData) {
+  const user = await requireUser(ADMIN_ROLES);
+  const id = String(formData.get("productId") || "");
+  if (DEMO_MODE || !DATABASE_ENABLED) redirectWithMessage(`/admin/productos/${id}`, { error: "Modo demo: no se guardan reglas." });
+  const parsed = saleRulesSchema.safeParse({
+    unit: formData.get("saleUnit"), minimum: Number(formData.get("saleMinimum")), increment: Number(formData.get("saleIncrement")),
+    piecesPerPackage: formData.get("salePieces") ? Number(formData.get("salePieces")) : null,
+    source: formData.get("saleSource"), verified: formData.get("saleVerified") === "on", stockInSaleUnits: formData.get("saleStockUnits") === "on", shippingQuoteRequired: formData.get("saleShippingQuote") === "on",
+  });
+  if (!parsed.success) redirectWithMessage(`/admin/productos/${id}`, { error: parsed.error.issues[0]?.message || "Confirma las reglas y la unidad del inventario." });
+  await prisma.$transaction(async tx => {
+    const product = await tx.product.findUniqueOrThrow({ where: { id } });
+    await tx.product.update({ where: { id }, data: { importReference: { ...referenceObject(product.importReference), saleRules: parsed.data } as Prisma.InputJsonValue } });
+    await tx.auditLog.create({ data: { userId: user.id, action: "PRODUCT_SALE_RULES_CONFIRMED", entity: "product", entityId: id, metadata: { source: parsed.data.source } } });
+  });
+  revalidatePath("/catalogo", "layout");
+  redirectWithMessage(`/admin/productos/${id}`, { success: "Reglas de venta guardadas. No se modificaron precio ni stock." });
 }
 
 function ensureWritableAction(path: string, mode: "saved" | "deleted" | "converted" = "saved") {
@@ -283,7 +303,7 @@ export async function saveProductAction(formData: FormData) {
     : null;
   const reference = existingReference && typeof existingReference === "object" && !Array.isArray(existingReference) ? existingReference : null;
   const inventoryVerified = parseCheckbox(formData.get("importInventoryVerified"));
-  if (reference && parseCheckbox(formData.get("isActive")) && !inventoryVerified) {
+  if (reference?.sourceFile && parseCheckbox(formData.get("isActive")) && !inventoryVerified) {
     redirectWithMessage(`/admin/productos/${productId}`, { error: "Verifica y confirma las existencias reales antes de activar un producto importado." });
   }
 

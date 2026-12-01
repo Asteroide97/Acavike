@@ -23,9 +23,9 @@ export async function getBankSettingsRepository() {
   const settings = await getSiteSettingsMapRepository();
 
   return {
-    bankName: settings[BANK_SETTING_KEYS.bankName] ?? "BANCO DEMO",
-    beneficiary: settings[BANK_SETTING_KEYS.beneficiary] ?? "ACAVIKE S.A. DE C.V.",
-    clabe: settings[BANK_SETTING_KEYS.clabe] ?? "000000000000000000",
+    bankName: settings[BANK_SETTING_KEYS.bankName] ?? "",
+    beneficiary: settings[BANK_SETTING_KEYS.beneficiary] ?? "",
+    clabe: settings[BANK_SETTING_KEYS.clabe] ?? "",
     referenceHelp:
       settings[BANK_SETTING_KEYS.referenceHelp] ??
       "Usa tu numero de pedido como referencia bancaria.",

@@ -6,6 +6,7 @@ import { getPublicContactDetails, getPublicNavigationData } from "@/lib/site";
 import { SiteFooter } from "@/components/public/site-footer";
 import { SiteHeader } from "@/components/public/site-header";
 import { Alert } from "@/components/ui/alert";
+import { CartFeedback } from "@/components/public/cart-feedback";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,7 @@ export default async function PublicLayout({
 
   return (
     <div className="public-app min-h-screen overflow-x-hidden bg-[#F3F4F6]">
+      <CartFeedback />
       <SiteHeader
         cartCount={totals.itemsCount}
         cartTotal={totals.total}

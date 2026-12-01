@@ -1,231 +1,76 @@
+import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { getCartTotals, getOrCreateCart } from "@/lib/cart";
-import { getOrderDetails, getBankSettings } from "@/lib/site";
+import { getOrderDetails, getSiteSettingsMap } from "@/lib/site";
+import { DEMO_MODE } from "@/lib/config";
+import { CART_COOKIE } from "@/lib/constants";
+import { checkoutSessionHash } from "@/lib/repositories/checkout";
+import { parseShippingRules } from "@/lib/checkout-policy";
+import { quantityError, referenceObject, salePolicy } from "@/lib/sales";
 import { CheckoutForm } from "@/components/auth/checkout-form";
-import { Alert } from "@/components/ui/alert";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { uploadTransferReceiptAction } from "@/lib/actions/cart";
 import { getTransferReceiptErrorMessage } from "@/lib/transfer-receipts";
-import { cn, formatCurrency } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-
-function getSingleValue(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-export default async function CheckoutPage({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}) {
-  const resolved = await searchParams;
-  const orderNumber = getSingleValue(resolved.orden);
-  const receiptUploaded = getSingleValue(resolved.receipt);
-  const receiptError = getSingleValue(resolved.receiptError);
-
-  const [user, cart, bankSettings] = await Promise.all([getCurrentUser(), getOrCreateCart(), getBankSettings()]);
-
-  if (orderNumber) {
-    const order = await getOrderDetails(orderNumber);
-    if (!order) {
-      return (
-        <div className="section-shell py-10">
-          <EmptyState
-            title="No encontramos ese pedido"
-            description="Verifica el folio generado o intenta nuevamente desde el checkout."
-            actionHref="/catalogo"
-            actionLabel="Volver al catálogo"
-          />
-        </div>
-      );
-    }
-
-    return (
-      <div className="section-shell py-10">
-        <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
-          <div className="surface p-8">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">Pedido generado</p>
-            <h1 className="mt-2 text-4xl font-semibold">Pedido generado</h1>
-            <p className="mt-3 text-lg font-semibold text-slate-900">Folio: {order.orderNumber}</p>
-            <p className="mt-4 text-muted-foreground">Tu pedido quedó pendiente de validación de pago.</p>
-
-            <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-6">
-              <h2 className="text-xl font-semibold">Instrucciones de pago</h2>
-              <ul className="mt-4 space-y-2 text-sm text-slate-700">
-                <li>Realiza la transferencia bancaria por el total indicado.</li>
-                <li>Usa la referencia exacta del pedido.</li>
-                <li>Sube tu comprobante en esta misma pantalla.</li>
-                <li>Nuestro equipo validará el pago y actualizará el estado del pedido.</li>
-                <li>Recibirás confirmación por correo cuando el pedido sea registrado y cuando el pago sea validado.</li>
-              </ul>
-            </div>
-
-            <div className="mt-6 grid gap-4 rounded-3xl border border-slate-200 bg-slate-50 p-6 md:grid-cols-2">
-              <div>
-                <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Banco</p>
-                <p className="mt-2 font-semibold">{bankSettings.bankName}</p>
-              </div>
-              <div>
-                <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Beneficiario</p>
-                <p className="mt-2 font-semibold">{bankSettings.beneficiary}</p>
-              </div>
-              <div className="md:col-span-2">
-                <p className="text-xs uppercase tracking-[0.18em] text-slate-500">CLABE</p>
-                <p className="mt-2 font-semibold">{bankSettings.clabe}</p>
-              </div>
-              <div>
-                <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Referencia</p>
-                <p className="mt-2 font-semibold">{order.payment?.reference || order.orderNumber}</p>
-              </div>
-              <div>
-                <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Total a transferir</p>
-                <p className="mt-2 font-semibold">{formatCurrency(order.total)}</p>
-              </div>
-              <div className="md:col-span-2">
-                <p className="text-xs text-slate-500">{bankSettings.referenceHelp}</p>
-              </div>
-            </div>
-
-            <div className="mt-6 space-y-3">
-              {receiptUploaded ? <Alert tone="success">Comprobante cargado correctamente. El equipo revisará el pago.</Alert> : null}
-              {receiptError ? <Alert tone="danger">{getTransferReceiptErrorMessage(receiptError)}</Alert> : null}
-            </div>
-
-            <form action={async (formData) => {
-              "use server";
-              const { uploadTransferReceiptAction } = await import("@/lib/actions/cart");
-              await uploadTransferReceiptAction(formData);
-            }} className="mt-8 space-y-4 rounded-3xl border border-slate-200 bg-white p-6">
-              <input type="hidden" name="orderNumber" value={order.orderNumber} />
-              <input type="hidden" name="redirectTo" value={`/checkout?orden=${order.orderNumber}`} />
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-800">Referencia</label>
-                <input
-                  name="reference"
-                  defaultValue={order.orderNumber}
-                  className="h-11 w-full rounded-2xl border border-slate-300 px-4 text-sm outline-none focus:border-primary"
-                />
-              </div>
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-800">Subir comprobante de transferencia</label>
-                <input
-                  type="file"
-                  name="receipt"
-                  accept=".pdf,.jpg,.jpeg,.png,.webp"
-                  className="block w-full text-sm text-slate-700"
-                />
-                <p className="mt-2 text-xs text-slate-500">Aceptamos PDF, JPG, PNG o WEBP. Máximo 5 MB.</p>
-              </div>
-              <button className="inline-flex h-11 items-center justify-center rounded-2xl bg-primary px-5 text-sm font-semibold text-white">
-                Enviar comprobante
-              </button>
+const one = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
+export default async function CheckoutPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const user = await getCurrentUser();
+  const number = one(params.orden);
+  if (number) {
+    const order = await getOrderDetails(number);
+    const record = order && "checkoutRecord" in order ? order.checkoutRecord : null;
+    const sessionId = (await cookies()).get(CART_COOKIE)?.value;
+    const owns = order && (DEMO_MODE || (user ? ["ADMIN", "SUPERADMIN"].includes(user.role) || order.customerId === user.customer?.id : record && sessionId && record.sessionHash === checkoutSessionHash(sessionId)));
+    if (!order || !owns) return <div className="section-shell py-10"><EmptyState title="Pedido no disponible" description="Inicia sesión con la cuenta del pedido o utiliza la sesión en la que lo creaste." actionHref="/mi-cuenta" actionLabel="Mi cuenta" /></div>;
+    const snapshot = referenceObject(record?.snapshot);
+    const fiscal = referenceObject(snapshot.fiscal);
+    const ready = Boolean(record?.shippingStatus === "CONFIRMED" && snapshot.paymentReady === true && order.payment);
+    return <div className="section-shell space-y-6 py-10">
+      <h1 className="text-3xl font-bold">Pedido generado: {order.orderNumber}</h1>
+      <p>{formatDate(order.createdAt)} · {order.deliveryMethod}</p>
+      <p>Estado del pedido: {order.status === "PENDING_TRANSFER" ? "Pendiente de confirmación comercial" : order.status}</p>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="surface space-y-3 p-5"><h2 className="text-xl font-semibold">Productos</h2>{order.items.map(item => <p key={item.id}>{item.quantity} × {item.name} · {item.sku} · {formatCurrency(item.total)}</p>)}
+          <p>Mercancía sin IVA: {formatCurrency(record ? order.subtotal : Number(order.subtotal) - Number(order.tax))}</p><p>IVA: {formatCurrency(order.tax)}</p>
+          <p>Envío: {record?.shippingStatus === "CONFIRMED" ? formatCurrency(record.shippingCost ?? 0) : "Envío por cotizar"}</p>
+          <p className="font-bold">{record?.shippingStatus === "CONFIRMED" ? "Total con envío" : "Importe provisional de mercancía"}: {formatCurrency(order.total)}</p>
+          {snapshot.pricingConfirmed === false ? <p>La base fiscal de algunos precios requiere confirmación comercial antes de pagar.</p> : null}
+          {record?.billingStatus === "PENDING" ? <div className="border-t pt-3"><h2 className="font-semibold">Solicitud de factura recibida</h2><p>{String(fiscal.rfc || "")} · {String(fiscal.legalName || "")}</p><p>CP {String(fiscal.postalCode || "")} · Régimen {String(fiscal.regime || "")} · Uso {String(fiscal.usage || "")}</p><p>El equipo de Acavike revisará la solicitud. No se ha emitido una factura.</p></div> : null}
+        </section>
+        <section className="surface space-y-4 p-5">
+          {ready && order.payment ? <>
+            <h2 className="text-xl font-semibold">Instrucciones de transferencia</h2>
+            <p>Banco: {order.payment.bankName}</p><p>Beneficiario: {order.payment.beneficiary}</p><p>CLABE: {order.payment.clabe}</p><p>Referencia: {order.payment.reference}</p><p>Total confirmado: {formatCurrency(order.total)}</p>
+            {one(params.receipt) ? <p role="status">Comprobante recibido.</p> : null}
+            {one(params.receiptError) ? <p role="alert">{getTransferReceiptErrorMessage(one(params.receiptError))}</p> : null}
+            <form action={uploadTransferReceiptAction} className="space-y-3">
+              <input type="hidden" name="orderNumber" value={order.orderNumber} /><input type="hidden" name="redirectTo" value={`/checkout?orden=${order.orderNumber}`} />
+              <label className="block">Referencia<input className="public-input" name="reference" defaultValue={order.payment.reference || order.orderNumber} /></label>
+              <label className="block">Comprobante<input className="block w-full" type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp" /></label><button className="public-btn">Enviar comprobante</button>
             </form>
-          </div>
-
-          <Card>
-            <CardContent className="space-y-4 p-6">
-              <h2 className="text-xl font-semibold">Resumen del pedido</h2>
-              <div className="space-y-3 text-sm">
-                <div className="flex items-center justify-between">
-                  <span>Subtotal</span>
-                  <span>{formatCurrency(order.subtotal)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>IVA incluido</span>
-                  <span>{formatCurrency(order.tax)}</span>
-                </div>
-                <div className="flex items-center justify-between border-t border-slate-200 pt-3 font-semibold">
-                  <span>Total</span>
-                  <span>{formatCurrency(order.total)}</span>
-                </div>
-              </div>
-              <Link href="/catalogo" className={cn(buttonVariants({ variant: "outline", fullWidth: true }))}>
-                Seguir comprando
-              </Link>
-              {user?.role === "CUSTOMER" ? (
-                <Link href="/mis-pedidos" className={cn(buttonVariants({ fullWidth: true }))}>
-                  Ver mis pedidos
-                </Link>
-              ) : null}
-            </CardContent>
-          </Card>
-        </div>
+          </> : <><h2 className="text-xl font-semibold">Confirmación comercial pendiente</h2><p>{record?.shippingStatus !== "CONFIRMED" ? "Envío por cotizar. No realices una transferencia hasta que confirmemos el flete y el importe definitivo." : "El equipo debe verificar la configuración de pago y los precios antes de habilitar la transferencia."}</p></>}
+        </section>
       </div>
-    );
+      <Link href="/catalogo" className="public-btn-outline">Seguir comprando</Link>
+    </div>;
   }
-
+  const [cart, settings] = await Promise.all([getOrCreateCart(user?.id), getSiteSettingsMap()]);
+  if (!cart.items.length) return <div className="section-shell py-10"><EmptyState title="No hay productos para checkout" description="Agrega productos al carrito." actionHref="/catalogo" actionLabel="Ir al catálogo" /></div>;
   const totals = getCartTotals(cart);
-
-  if (!cart.items.length) {
-    return (
-      <div className="section-shell py-10">
-        <EmptyState
-          title="No hay productos para checkout"
-          description="Agrega productos al carrito antes de generar un pedido por transferencia."
-          actionHref="/catalogo"
-          actionLabel="Ir al catálogo"
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="section-shell py-10">
-      <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
-        <div className="surface p-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">Checkout</p>
-          <h1 className="mt-2 text-4xl font-semibold">Confirma tu pedido por transferencia</h1>
-          <p className="mt-4 max-w-3xl text-muted-foreground">
-            Al finalizar generaremos el pedido y mostraremos los datos bancarios para realizar la transferencia.
-          </p>
-
-          <div className="mt-8">
-            <CheckoutForm
-              isAuthenticated={Boolean(user)}
-              defaultValues={{
-                name: user?.customer?.name || user?.name || "",
-                companyName: user?.customer?.companyName || "",
-                email: user?.email || user?.customer?.email || "",
-                phone: user?.customer?.phone || "",
-                address: user?.customer?.address || "",
-                rfc: user?.customer?.rfc || "",
-              }}
-            />
-          </div>
-        </div>
-
-        <Card>
-          <CardContent className="space-y-5 p-6">
-            <h2 className="text-xl font-semibold">Totales</h2>
-            <div className="space-y-3 text-sm">
-              <div className="flex items-center justify-between">
-                <span>Subtotal</span>
-                <span>{formatCurrency(totals.subtotal)}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>IVA incluido</span>
-                <span>{formatCurrency(totals.tax)}</span>
-              </div>
-              <div className="flex items-center justify-between border-t border-slate-200 pt-3 text-base font-semibold">
-                <span>Total</span>
-                <span>{formatCurrency(totals.total)}</span>
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground">Los precios del pedido ya incluyen IVA.</p>
-            <div className="rounded-3xl bg-slate-50 p-5 text-sm text-muted-foreground">
-              <p className="font-semibold text-slate-800">Datos bancarios de transferencia</p>
-              <p className="mt-3">Banco: {bankSettings.bankName}</p>
-              <p>Beneficiario: {bankSettings.beneficiary}</p>
-              <p>CLABE: {bankSettings.clabe}</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
+  const errors = cart.items.map(item => quantityError(item.product, item.quantity)).filter(Boolean);
+  return <div className="section-shell space-y-6 py-10">
+    <h1 className="text-3xl font-bold">Confirma tu pedido</h1>
+    {errors.length ? <div role="alert" className="rounded-xl bg-amber-50 p-4">{errors.map((error, index) => <p key={index}>{error}</p>)}<Link href="/carrito" className="underline">Corregir cantidades en el carrito</Link></div> : null}
+    <CheckoutForm checkoutKey={randomUUID()} isAuthenticated={Boolean(user)} blocked={Boolean(errors.length)}
+      amounts={{ net: totals.net, tax: totals.tax, total: totals.total }} shippingRules={parseShippingRules(settings["shipping.rates"])}
+      forceShippingQuote={cart.items.some(item => salePolicy(item.product).shippingQuoteRequired)}
+      pickup={{ address: settings["pickup.address"], hours: settings["pickup.hours"], instructions: settings["pickup.instructions"] }}
+      defaultValues={{ name: user?.customer?.name || user?.name || "", email: user?.email || "", phone: user?.customer?.phone || "", companyName: user?.customer?.companyName || "", address: user?.customer?.address || "" }} />
+  </div>;
 }

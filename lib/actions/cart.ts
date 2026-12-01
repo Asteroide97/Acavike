@@ -7,6 +7,7 @@ import {
   addDemoCartItem,
   clearDemoCartItems,
   getDemoCartProductIdFromItemId,
+  getDemoCartItems,
   getOrCreateCartForMutation,
   setDemoCartItemQuantity,
 } from "@/lib/cart";
@@ -14,6 +15,7 @@ import { DATABASE_ENABLED, DEMO_MODE } from "@/lib/config";
 import { demoProductsById } from "@/lib/demo-data";
 import { prisma } from "@/lib/prisma";
 import { processTransferReceiptUpload } from "@/lib/transfer-receipts";
+import { quantityError } from "@/lib/sales";
 
 type ProductWithTiers = {
   price: { toString(): string };
@@ -36,74 +38,81 @@ function appendSearchParam(pathname: string, params: Record<string, string>) {
   return `${pathname}${pathname.includes("?") ? "&" : "?"}${searchParams.toString()}`;
 }
 
-export async function addToCartAction(formData: FormData) {
-  if (DEMO_MODE) {
-    const productId = String(formData.get("productId") ?? "");
-    const quantity = Math.max(1, Number(formData.get("quantity") ?? 1));
-    const product = demoProductsById.get(productId);
+export async function addToCartAction(formData: FormData): Promise<
+  { success: true } | { success: false; error: string }
+> {
+  const productId = String(formData.get("productId") ?? "").trim();
+  const quantity = Number(formData.get("quantity") ?? 1);
+  if (!productId) return { success: false, error: "No se identificó el producto. Vuelve a abrir su ficha." };
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    return { success: false, error: "Selecciona una cantidad entera mayor que cero." };
+  }
 
-    if (!product || !product.isActive) {
-      redirect("/catalogo?error=producto-invalido");
+  try {
+    if (DEMO_MODE) {
+      const product = demoProductsById.get(productId);
+      if (!product || !product.isActive) {
+        return { success: false, error: "Este producto ya no está disponible para agregar al carrito." };
+      }
+      const before = (await getDemoCartItems()).find(item => item.productId === productId)?.quantity ?? 0;
+      const error = quantityError(product, quantity) || quantityError(product, before + quantity);
+      if (error) return { success: false, error };
+      await addDemoCartItem(productId, quantity);
+      const saved = (await getDemoCartItems()).find(item => item.productId === productId)?.quantity;
+      if (saved !== before + quantity) {
+        return { success: false, error: "No se pudo guardar el carrito demo. Habilita las cookies e intenta nuevamente." };
+      }
+    } else {
+      if (!DATABASE_ENABLED) {
+        return { success: false, error: "El carrito no está disponible por un problema de configuración. Intenta más tarde." };
+      }
+      const [user, product] = await Promise.all([
+        getCurrentUser(),
+        prisma.product.findUnique({
+          where: { id: productId },
+          include: { priceTiers: true },
+        }),
+      ]);
+      if (!product || !product.isActive) {
+        return { success: false, error: "Este producto ya no está disponible para agregar al carrito." };
+      }
+      const cart = await getOrCreateCartForMutation(user?.id);
+      const existing = cart.items.find((item) => item.productId === product.id);
+      const nextQuantity = (existing?.quantity ?? 0) + quantity;
+      const error = quantityError(product, quantity) || quantityError(product, nextQuantity);
+      if (error) return { success: false, error };
+      const unitPrice = resolveTieredPrice(product, nextQuantity);
+
+      if (existing) {
+        await prisma.cartItem.update({
+          where: { id: existing.id },
+          data: { quantity: nextQuantity, unitPrice },
+        });
+      } else {
+        await prisma.cartItem.create({
+          data: { cartId: cart.id, productId: product.id, quantity, unitPrice },
+        });
+      }
     }
-
-    await addDemoCartItem(productId, quantity);
-    revalidatePath("/carrito");
-    revalidatePath("/checkout");
-    redirect("/carrito?added=1&demo=1");
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? error.code : null;
+    if (code === "P1001" || code === "P1002" || code === "P1017") {
+      return { success: false, error: "No se pudo conectar con el carrito. Intenta nuevamente en unos momentos." };
+    }
+    return { success: false, error: "No se pudo guardar el producto en el carrito. Intenta nuevamente; si el problema continúa, contáctanos." };
   }
-
-  if (!DATABASE_ENABLED) {
-    redirect("/carrito?error=configuracion");
-  }
-
-  const productId = String(formData.get("productId") ?? "");
-  const quantity = Math.max(1, Number(formData.get("quantity") ?? 1));
-
-  const [user, product] = await Promise.all([
-    getCurrentUser(),
-    prisma.product.findUnique({
-      where: { id: productId },
-      include: { priceTiers: true },
-    }),
-  ]);
-
-  if (!product || !product.isActive) {
-    redirect("/catalogo?error=producto-invalido");
-  }
-
-  const cart = await getOrCreateCartForMutation(user?.id);
-  const existing = cart.items.find((item) => item.productId === product.id);
-  const nextQuantity = (existing?.quantity ?? 0) + quantity;
-  const unitPrice = resolveTieredPrice(product, nextQuantity);
-
-  if (existing) {
-    await prisma.cartItem.update({
-      where: { id: existing.id },
-      data: {
-        quantity: nextQuantity,
-        unitPrice,
-      },
-    });
-  } else {
-    await prisma.cartItem.create({
-      data: {
-        cartId: cart.id,
-        productId: product.id,
-        quantity,
-        unitPrice,
-      },
-    });
-  }
-
-  revalidatePath("/carrito");
-  revalidatePath("/checkout");
-  redirect("/carrito?added=1");
+  return { success: true };
 }
 
 export async function updateCartItemAction(formData: FormData) {
+  const requested = Number(formData.get("quantity"));
+  if (!Number.isSafeInteger(requested) || requested < 0) redirect(`/carrito?error=${encodeURIComponent("La cantidad debe ser un entero mayor o igual a cero.")}`);
   if (DEMO_MODE) {
     const itemId = String(formData.get("itemId") ?? "");
-    const quantity = Math.max(0, Number(formData.get("quantity") ?? 0));
+    const quantity = requested;
+    const product = demoProductsById.get(getDemoCartProductIdFromItemId(itemId));
+    const error = product ? quantityError(product, quantity, true) : "Producto no encontrado.";
+    if (error) redirect(`/carrito?error=${encodeURIComponent(error)}`);
 
     await setDemoCartItemQuantity(getDemoCartProductIdFromItemId(itemId), quantity);
     revalidatePath("/carrito");
@@ -116,7 +125,7 @@ export async function updateCartItemAction(formData: FormData) {
   }
 
   const itemId = String(formData.get("itemId") ?? "");
-  const quantity = Math.max(0, Number(formData.get("quantity") ?? 0));
+  const quantity = requested;
 
   const item = await prisma.cartItem.findUnique({
     where: { id: itemId },
@@ -127,9 +136,15 @@ export async function updateCartItemAction(formData: FormData) {
     redirect("/carrito");
   }
 
+  const user = await getCurrentUser();
+  const cart = await getOrCreateCartForMutation(user?.id);
+  if (cart.id !== item.cartId) redirect("/carrito?error=Carrito%20no%20autorizado.");
+
   if (quantity <= 0) {
     await prisma.cartItem.delete({ where: { id: item.id } });
   } else {
+    const error = quantityError(item.product, quantity);
+    if (error) redirect(`/carrito?error=${encodeURIComponent(error)}`);
     const unitPrice = resolveTieredPrice(item.product, quantity);
     await prisma.cartItem.update({
       where: { id: item.id },

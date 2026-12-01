@@ -12,6 +12,7 @@ import { ORDER_ROLES, ORDER_STATUS_LABELS } from "@/lib/constants";
 import { OPERATIONAL_ORDER_STATUSES, WAREHOUSE_OPERATIONAL_STATUSES, getOperationalOrderStatus } from "@/lib/order-status";
 import { getAdminOrderByIdRepository } from "@/lib/repositories/orders";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { referenceObject } from "@/lib/sales";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,15 @@ export default async function OrderDetailAdminPage({
       />
 
       <AdminFlash searchParams={resolvedSearchParams} />
+      {order.checkoutRecord ? <section className="space-y-2 rounded-xl border bg-white p-5">
+        <h2 className="text-xl font-semibold">Envío y solicitud de factura</h2>
+        <p>Envío: {order.checkoutRecord.shippingStatus === "CONFIRMED" ? formatCurrency(order.checkoutRecord.shippingCost ?? 0) : "Por cotizar; no solicitar transferencia"}</p>
+        {user.role !== "WAREHOUSE" ? <>
+          <p>Facturación: {order.checkoutRecord.billingStatus === "PENDING" ? "Solicitud pendiente de facturar" : "No solicitada"}</p>
+          {Object.entries(referenceObject(referenceObject(order.checkoutRecord.snapshot).fiscal)).filter(([key]) => key !== "confirmed").map(([key, value]) => <p key={key}>{({ rfc: "RFC", legalName: "Razón social", postalCode: "CP fiscal", regime: "Régimen", usage: "Uso del CFDI" } as Record<string, string>)[key] || key}: {String(value)}</p>)}
+          <p className="text-xs">CSF pendiente de almacenamiento privado. Solicitud manual; sin emisión automática.</p>
+        </> : null}
+      </section> : null}
 
       <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
         <Card className="admin-surface">

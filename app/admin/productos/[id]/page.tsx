@@ -15,6 +15,7 @@ import { ADMIN_ROLES } from "@/lib/constants";
 import { categoryPath } from "@/lib/catalog-filters";
 import { productImageSelect } from "@/lib/product-images";
 import { prisma } from "@/lib/prisma";
+import { SaleRulesEditor } from "@/components/admin/sale-rules-editor";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,7 @@ export default async function ProductEditorPage({
   }
 
   const tiersText = product?.priceTiers.map((tier) => `${tier.minQuantity}|${tier.price.toString()}`).join("\n") || "";
-  const reference = product?.importReference && typeof product.importReference === "object" && !Array.isArray(product.importReference) ? product.importReference : null;
+  const reference = product?.alegraId && product?.importReference && typeof product.importReference === "object" && !Array.isArray(product.importReference) ? product.importReference : null;
 
   return (
     <div className="space-y-6">
@@ -176,6 +177,7 @@ export default async function ProductEditorPage({
         </Card>
 
         <div className="space-y-6">
+          {product ? <SaleRulesEditor product={product} /> : null}
           <Card className="admin-surface">
             <CardContent className="space-y-3 p-6 text-sm">
               <h2 className="text-xl font-semibold">Tips de captura</h2>

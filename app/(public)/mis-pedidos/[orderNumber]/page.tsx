@@ -41,6 +41,7 @@ export default async function OrderDetailPage({
   const receiptUploaded = getSingleValue((await searchParams).receipt);
   const receiptError = getSingleValue((await searchParams).receiptError);
   const operationalStatus = getOperationalOrderStatus(order.status);
+  const record = order.checkoutRecord;
 
   return (
     <div className="section-shell py-10">
@@ -138,17 +139,18 @@ export default async function OrderDetailPage({
                 </div>
               ) : null}
               <div className="flex items-center justify-between">
-                <span>Subtotal</span>
-                <span>{formatCurrency(order.subtotal)}</span>
+                <span>Mercancía sin IVA</span>
+                <span>{formatCurrency(record ? order.subtotal : Number(order.subtotal) - Number(order.tax))}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span>IVA incluido</span>
+                <span>IVA</span>
                 <span>{formatCurrency(order.tax)}</span>
               </div>
               <div className="flex items-center justify-between border-t border-slate-200 pt-3 font-semibold">
-                <span>Total</span>
+                <span>{record?.shippingStatus === "CONFIRMED" ? "Total con envío" : "Importe provisional"}</span>
                 <span>{formatCurrency(order.total)}</span>
               </div>
+              <p>Envío: {record?.shippingStatus === "CONFIRMED" ? formatCurrency(record.shippingCost ?? 0) : "Por cotizar; no transferir todavía"}</p>
             </div>
           </CardContent>
         </Card>

@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { notFound } from "next/navigation";
-import { addToCartAction } from "@/lib/actions/cart";
+import { AddToCartForm } from "@/components/public/add-to-cart-form";
+import { priceLabel, salePolicy } from "@/lib/sales";
 import { CatalogBreadcrumbs } from "@/components/public/catalog-breadcrumbs";
 import { ProductCard } from "@/components/public/product-card";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/table";
@@ -105,7 +106,7 @@ export default async function ProductDetailPage({
                   <span className="font-bold text-slate-900">Marca:</span> {product.brand || "Acavike"}
                 </p>
                 <p>
-                  <span className="font-bold text-slate-900">Unidad:</span> {product.unit}
+                  <span className="font-bold text-slate-900">Unidad:</span> {salePolicy(product).unit}
                 </p>
                 <p>
                   <span className="font-bold text-slate-900">Stock:</span> {product.stock}
@@ -113,28 +114,12 @@ export default async function ProductDetailPage({
               </div>
 
               <div className="mt-5 rounded-[6px] border border-[#E7D28B] bg-[#FFF7DB] p-4">
-                <p className="text-[11px] uppercase tracking-[0.16em] text-slate-500">Precio base</p>
+                <p className="text-[11px] uppercase tracking-[0.16em] text-slate-500">{priceLabel(product)}</p>
                 <p className="mt-2 text-[32px] font-bold leading-none text-slate-900">{formatCurrency(product.price)}</p>
                 <p className="mt-2 text-[13px] text-slate-700">Entrega: {product.leadTimeText || "Sujeta a disponibilidad"}</p>
               </div>
 
-              <form action={addToCartAction} className="mt-5 grid gap-3 md:grid-cols-[140px_1fr]">
-                <input type="hidden" name="productId" value={product.id} />
-                <div>
-                  <label className="mb-2 block text-[12px] font-bold uppercase tracking-[0.12em] text-slate-600">
-                    Cantidad
-                  </label>
-                  <input type="number" name="quantity" min={1} defaultValue={1} className="public-input" />
-                </div>
-                <div className="grid gap-2 md:grid-cols-2">
-                  <button className="public-btn w-full" type="submit">
-                    Agregar al carrito
-                  </button>
-                  <Link href={quoteHref} className="public-btn-outline w-full">
-                    Solicitar cotización
-                  </Link>
-                </div>
-              </form>
+              <AddToCartForm productId={product.id} detail quoteHref={quoteHref} policy={salePolicy(product)} />
             </div>
 
             <div className="rounded-[6px] border border-[#D1D5DB] bg-white p-4">

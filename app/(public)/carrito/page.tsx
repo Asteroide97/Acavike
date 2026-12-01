@@ -7,15 +7,18 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/table";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { priceLabel, quantityError, salePolicy } from "@/lib/sales";
 
 export const dynamic = "force-dynamic";
 
-export default async function CartPage() {
+export default async function CartPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
   const cart = await getOrCreateCart();
   const totals = getCartTotals(cart);
 
   return (
     <div className="section-shell py-10">
+      {typeof params.error === "string" ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-red-800">{params.error}</p> : null}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">Carrito</p>
@@ -49,6 +52,8 @@ export default async function CartPage() {
                         <div>
                           <p className="font-semibold text-slate-900">{item.product.name}</p>
                           <p className="text-xs uppercase tracking-[0.18em] text-slate-500">{item.product.sku}</p>
+                          <p className="text-xs">{priceLabel(item.product)} · Por {salePolicy(item.product).unit}</p>
+                          {quantityError(item.product, item.quantity) ? <p className="text-xs text-red-700">{quantityError(item.product, item.quantity)}</p> : null}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -58,6 +63,7 @@ export default async function CartPage() {
                             type="number"
                             name="quantity"
                             min={0}
+                            step={1}
                             defaultValue={item.quantity}
                             className="h-10 w-20 rounded-xl border border-slate-300 px-3 text-sm outline-none focus:border-primary"
                           />
@@ -94,19 +100,19 @@ export default async function CartPage() {
             <h2 className="text-xl font-semibold">Resumen</h2>
             <div className="space-y-3 text-sm">
               <div className="flex items-center justify-between">
-                <span>Subtotal</span>
-                <span>{formatCurrency(totals.subtotal)}</span>
+                <span>Mercancía sin IVA</span>
+                <span>{formatCurrency(totals.net)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span>IVA incluido</span>
+                <span>IVA</span>
                 <span>{formatCurrency(totals.tax)}</span>
               </div>
               <div className="flex items-center justify-between border-t border-slate-200 pt-3 text-base font-semibold">
-                <span>Total</span>
+                <span>Mercancía con IVA</span>
                 <span>{formatCurrency(totals.total)}</span>
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">Los precios del carrito ya incluyen IVA.</p>
+            <p className="text-xs text-muted-foreground">El envío se confirma por separado en el checkout. Se respeta la base fiscal registrada de cada precio; precios de origen desconocido conservan el cálculo anterior hasta revisión.</p>
 
             {cart.items.length ? (
               <Link href="/checkout" className={cn(buttonVariants({ fullWidth: true }))}>
