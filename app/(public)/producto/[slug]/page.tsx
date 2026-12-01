@@ -3,7 +3,8 @@ import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { notFound } from "next/navigation";
 import { AddToCartForm } from "@/components/public/add-to-cart-form";
-import { priceLabel, salePolicy } from "@/lib/sales";
+import { isNineFootSheet, priceLabel, salePolicy } from "@/lib/sales";
+import { NineFootSalePrice } from "@/components/public/nine-foot-sale-price";
 import { CatalogBreadcrumbs } from "@/components/public/catalog-breadcrumbs";
 import { ProductCard } from "@/components/public/product-card";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/table";
@@ -44,13 +45,15 @@ export default async function ProductDetailPage({
   }
 
   const contact = getPublicContactDetails(settings);
+  const policy = salePolicy(product);
+  const quoteQuantity = isNineFootSheet(product) ? policy.minimum : 1;
   const quoteRequirements = buildQuoteRequirements({
     sku: product.sku,
     name: product.name,
-    quantity: 1,
+    quantity: quoteQuantity,
   });
   const primaryImage = getPrimaryProductImage(product.images, product.name);
-  const quoteHref = `/cotizacion-rapida?sku=${encodeURIComponent(product.sku)}&producto=${encodeURIComponent(product.name)}&cantidad=1`;
+  const quoteHref = `/cotizacion-rapida?sku=${encodeURIComponent(product.sku)}&producto=${encodeURIComponent(product.name)}${policy.quotationOnly ? "" : `&cantidad=${quoteQuantity}`}`;
   const specRows = [
     { label: "SKU", value: product.sku },
     { label: "Marca", value: product.brand || "Acavike" },
@@ -106,7 +109,7 @@ export default async function ProductDetailPage({
                   <span className="font-bold text-slate-900">Marca:</span> {product.brand || "Acavike"}
                 </p>
                 <p>
-                  <span className="font-bold text-slate-900">Unidad:</span> {salePolicy(product).unit}
+                  <span className="font-bold text-slate-900">Unidad:</span> {salePolicy(product).quotationOnly ? "Por confirmar" : salePolicy(product).unit}
                 </p>
                 <p>
                   <span className="font-bold text-slate-900">Stock:</span> {product.stock}
@@ -116,6 +119,7 @@ export default async function ProductDetailPage({
               <div className="mt-5 rounded-[6px] border border-[#E7D28B] bg-[#FFF7DB] p-4">
                 <p className="text-[11px] uppercase tracking-[0.16em] text-slate-500">{priceLabel(product)}</p>
                 <p className="mt-2 text-[32px] font-bold leading-none text-slate-900">{formatCurrency(product.price)}</p>
+                <NineFootSalePrice product={product} />
                 <p className="mt-2 text-[13px] text-slate-700">Entrega: {product.leadTimeText || "Sujeta a disponibilidad"}</p>
               </div>
 
@@ -128,7 +132,7 @@ export default async function ProductDetailPage({
                 <li>Pago por transferencia bancaria.</li>
                 <li>Entrega sujeta a disponibilidad y confirmación operativa.</li>
                 <li>Facturación disponible para compras empresariales.</li>
-                <li>Solicitud lista para cotización: {quoteRequirements}</li>
+                <li>{policy.quotationOnly ? "Solicita confirmación de la presentación y cantidades mediante cotización." : <>Solicitud lista para cotización: {quoteRequirements}</>}</li>
               </ul>
               <div className="mt-4 rounded-[6px] bg-[#F9FAFB] p-3 text-[13px] text-slate-700">
                 <p className="font-semibold text-[#0B1E4B]">Contacto comercial</p>

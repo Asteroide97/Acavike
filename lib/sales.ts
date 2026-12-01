@@ -19,20 +19,28 @@ export function referenceObject(value: unknown): Record<string, unknown> {
 }
 
 type SaleProduct = { sku: string; unit: string; importReference?: unknown; stock?: number; alegraId?: string | null };
-const pendingSkus = new Set(["ACV-5B32CF868BBB4DC6", "ACV-A473D48D319242D6"]);
+export const isNineFootSheet = (product: Pick<SaleProduct, "sku" | "alegraId">) => product.sku === "ACV-C0C1B4636F3F42AB" || product.alegraId === "176";
+const pendingSkus = new Set(["ACV-5B32CF868BBB4DC6", "ACV-A473D48D319242D6", "ACV-C0C1B4636F3F42AB"]);
 
 export function salePolicy(product: SaleProduct) {
   const reference = referenceObject(product.importReference);
   const parsed = saleRulesSchema.safeParse(reference.saleRules);
   const required = pendingSkus.has(product.sku) || reference.saleRules !== undefined ||
-    (["70", "71", "131", "168"].includes(String(product.alegraId || "")));
-  const blocked = !parsed.success && (required || (reference.priceExcludesVat === true && /^(caja|paquete|por confirmar)$/i.test(product.unit)));
-  const rule = parsed.success ? parsed.data : null;
+    (["70", "71", "131", "168", "176"].includes(String(product.alegraId || "")));
+  const incompatible176 = isNineFootSheet(product) && parsed.success && (
+    parsed.data.unit.toLowerCase() === "pieza"
+      ? parsed.data.minimum !== 300 || parsed.data.increment !== 300
+      : !/^(paquete|caja)$/i.test(parsed.data.unit) || parsed.data.piecesPerPackage !== 300 || parsed.data.minimum !== 1 || parsed.data.increment !== 1
+  );
+  const blocked = incompatible176 || (!parsed.success && (required || (reference.priceExcludesVat === true && /^(caja|paquete|por confirmar)$/i.test(product.unit))));
+  const rule = parsed.success && !blocked ? parsed.data : null;
   return {
     minimum: rule?.minimum ?? 1, increment: rule?.increment ?? 1,
     unit: rule?.unit || product.unit || "pieza", piecesPerPackage: rule?.piecesPerPackage ?? null,
-    shippingQuoteRequired: rule?.shippingQuoteRequired ?? false,
-    blocked, message: blocked ? "Presentación y cantidades pendientes de confirmar. Solicita una cotización." : "",
+    shippingQuoteRequired: parsed.success ? parsed.data.shippingQuoteRequired : false,
+    quotationOnly: isNineFootSheet(product) && blocked,
+    catalogButtonLabel: isNineFootSheet(product) && rule?.unit.toLowerCase() === "pieza" ? `Agregar ${rule.minimum} piezas` : undefined,
+    blocked, message: blocked ? isNineFootSheet(product) ? "Solo cotización: falta confirmar si el precio y el inventario corresponden a una hoja o a un paquete de 300 piezas." : "Presentación y cantidades pendientes de confirmar. Solicita una cotización." : "",
   };
 }
 

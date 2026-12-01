@@ -49,7 +49,7 @@ const expect = baseExpect.configure({ timeout: 30000 });
       await new Promise(resolve => setTimeout(resolve, 500));
     }
     browser = await chromium.launch({ channel: 'chrome', headless: true });
-    for (const authenticated of [false, true]) {
+    for (const authenticated of (process.argv.includes('--sheet-176-only') ? [] : [false, true])) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       // Prevent accidental external calls during functional tests.
       await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
@@ -164,9 +164,13 @@ const expect = baseExpect.configure({ timeout: 30000 });
     }
     assert.equal(await db.order.count(), 0); assert.equal(await db.transferPayment.count(), 0);
     assert.equal(JSON.stringify(await db.product.findMany({ orderBy: { id: 'asc' }, include: { priceTiers: true, images: true } })), snapshot);
-    const purchase = await require('./purchase-flow-integration.cjs').runPurchaseTests({ db, browser, base, env, expect });
+    const purchase = process.argv.includes('--sheet-176-only')
+      ? await require('./sheet-176-integration.cjs').runSheet176Tests({ db, browser, base, env, expect })
+      : await require('./purchase-flow-integration.cjs').runPurchaseTests({ db, browser, base, env, expect });
     const report = { engine: 'isolated SQLite + real Prisma Client + browser', results, purchase, realOrdersCreated: 0, paymentsCreated: 0, productDataUnchanged: true, productionConnections: 0 };
-    await fs.writeFile('output/cart-qa/results.json', JSON.stringify(report, null, 2));
+    const reportDir = process.argv.includes('--sheet-176-only') ? 'output/sheet-176' : 'output/cart-qa';
+    await fs.mkdir(reportDir, { recursive: true });
+    await fs.writeFile(`${reportDir}/results.json`, JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report, null, 2));
   } finally {
     if (browser) await browser.close();

@@ -26,7 +26,7 @@ export function AddToCartForm({ productId, detail = false, quoteHref, policy = {
   productId: string;
   detail?: boolean;
   quoteHref?: string;
-  policy?: { minimum: number; increment: number; unit: string; piecesPerPackage: number | null; blocked: boolean; message: string };
+  policy?: { minimum: number; increment: number; unit: string; piecesPerPackage: number | null; blocked: boolean; message: string; quotationOnly?: boolean; catalogButtonLabel?: string };
 }) {
   const router = useRouter();
   const inFlight = useRef(false);
@@ -43,6 +43,11 @@ export function AddToCartForm({ productId, detail = false, quoteHref, policy = {
     releaseViewport.current = null;
     viewport.current = null;
   }, [isPending]);
+
+  if (policy.quotationOnly) return <div className={detail ? "mt-5 space-y-3" : "space-y-2"}>
+    <p className="text-xs text-amber-900">{policy.message}</p>
+    <Link href={quoteHref || "/cotizacion-rapida"} className="public-btn-outline w-full">Solicitar cotización</Link>
+  </div>;
 
   return (
     <form
@@ -103,7 +108,7 @@ export function AddToCartForm({ productId, detail = false, quoteHref, policy = {
           aria-busy={isPending}
           className={`public-btn w-full disabled:cursor-wait disabled:opacity-60 ${detail ? "" : "min-h-[36px] px-2.5 py-2 text-[12px]"}`}
         >
-          {isPending ? "Agregando..." : detail ? "Agregar al carrito" : "Agregar"}
+          {isPending ? "Agregando..." : detail ? "Agregar al carrito" : policy.catalogButtonLabel || "Agregar"}
         </button>
         {quoteHref ? <Link href={quoteHref} className="public-btn-outline w-full">Solicitar cotización</Link> : null}
       </div>

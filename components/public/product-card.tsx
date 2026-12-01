@@ -5,6 +5,7 @@ import { AddToCartForm } from "@/components/public/add-to-cart-form";
 import { getPrimaryProductImage, type ProductImageRecord } from "@/lib/product-images";
 import { formatCurrency } from "@/lib/utils";
 import { priceLabel, salePolicy } from "@/lib/sales";
+import { NineFootSalePrice } from "@/components/public/nine-foot-sale-price";
 
 type ProductCardItem = Product & {
   category?: Category | null;
@@ -22,7 +23,7 @@ export function ProductCard({ product, catalog = false }: { product: ProductCard
     "Consulta la ficha técnica o solicita información comercial.";
   const primaryImage = getPrimaryProductImage(product.images, name);
   const policy = salePolicy(product);
-  const unit = policy.unit;
+  const unit = policy.quotationOnly ? "Por confirmar" : policy.unit;
   const delivery = product.leadTimeText?.trim() || "Entrega sujeta a disponibilidad";
   const price = Number.isFinite(Number(product.price ?? 0)) ? Number(product.price ?? 0) : 0;
   const productId = product.id || "";
@@ -68,6 +69,7 @@ export function ProductCard({ product, catalog = false }: { product: ProductCard
         <div className="mt-auto border-t border-[#D1D5DB] pt-2.5">
           <p className="text-[10px] uppercase tracking-[0.14em] text-slate-500">{priceLabel(product)}</p>
           <p className="mt-1 text-[21px] font-bold leading-none text-slate-900">{formatCurrency(price)}</p>
+          <NineFootSalePrice product={product} />
         </div>
 
         {catalog && primaryImage.url === "/placeholder-product.svg" ? <p className="text-[10px] text-slate-500">Imagen no disponible</p> : null}
@@ -78,7 +80,7 @@ export function ProductCard({ product, catalog = false }: { product: ProductCard
           >
             {catalog ? "Ver ficha" : "Ver detalles"}
           </Link>
-          {catalog && stock <= 0 ? <Link href={`/cotizacion-rapida?sku=${encodeURIComponent(product.sku)}&producto=${encodeURIComponent(name)}&cantidad=1`} className="public-btn w-full px-2 py-2 text-[12px]">Cotizar</Link> : <AddToCartForm productId={productId} policy={policy} />}
+          {catalog && stock <= 0 ? <Link href={`/cotizacion-rapida?sku=${encodeURIComponent(product.sku)}&producto=${encodeURIComponent(name)}${policy.quotationOnly ? "" : "&cantidad=1"}`} className="public-btn w-full px-2 py-2 text-[12px]">Cotizar</Link> : <AddToCartForm productId={productId} policy={policy} quoteHref={policy.quotationOnly ? `/cotizacion-rapida?sku=${encodeURIComponent(product.sku)}&producto=${encodeURIComponent(name)}` : undefined} />}
         </div>
       </div>
     </article>
