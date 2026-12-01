@@ -15,6 +15,7 @@ const expect = baseExpect.configure({ timeout: 30000 });
   await fs.mkdir('output/cart-qa', { recursive: true });
   const env = { ...process.env, DATABASE_URL: `file:${path.join(root, 'test.db').replaceAll('\\', '/')}`, DEMO_MODE: 'false', FORCE_REAL_MODE: 'true', AUTH_SECRET: 'local-cart-qa-only-not-production', JWT_SECRET: '', RESEND_API_KEY: '', BLOB_READ_WRITE_TOKEN: '', BLOB_STORE_ID: '', VERCEL: '', NODE_ENV: 'development' };
   const cli = path.resolve('node_modules/prisma/build/index.js');
+  Object.assign(env, { RECEIPT_BLOB_STORE_ID: '', RECEIPT_BLOB_READ_WRITE_TOKEN: '', VERCEL_OIDC_TOKEN: '', ACAVIKE_RECEIPT_TEST_MODE: 'true', RECEIPT_LOCAL_TEST_ROOT: path.join(root, 'private-receipts') });
   const prismaCommand = args => execFileSync(process.execPath, [cli, ...args], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   // Generate DDL for a NEW isolated local file; never migrate, push or reset any database.
   const sql = prismaCommand(['migrate', 'diff', '--from-empty', '--to-schema-datamodel', 'prisma/schema.sqlite.prisma', '--script']);
@@ -49,7 +50,7 @@ const expect = baseExpect.configure({ timeout: 30000 });
       await new Promise(resolve => setTimeout(resolve, 500));
     }
     browser = await chromium.launch({ channel: 'chrome', headless: true });
-    for (const authenticated of (process.argv.includes('--sheet-176-only') ? [] : [false, true])) {
+    for (const authenticated of (process.argv.includes('--sheet-176-only') || process.argv.includes('--commercial-only') ? [] : [false, true])) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       // Prevent accidental external calls during functional tests.
       await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
@@ -164,10 +165,20 @@ const expect = baseExpect.configure({ timeout: 30000 });
     }
     assert.equal(await db.order.count(), 0); assert.equal(await db.transferPayment.count(), 0);
     assert.equal(JSON.stringify(await db.product.findMany({ orderBy: { id: 'asc' }, include: { priceTiers: true, images: true } })), snapshot);
-    const purchase = process.argv.includes('--sheet-176-only')
+    async function runCommercial() {
+      // Keep the event loop free so Next's logs cannot fill its output pipe.
+      const child = spawn(process.execPath, ['--require', path.resolve('scripts/cart-qa-preload.cjs'), '--import', 'tsx', 'scripts/commercial-integration.ts'], { env: { ...env, ACAVIKE_CART_QA_CLIENT: path.join(root, 'client') }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
+      let output = '';
+      child.stdout.on('data', chunk => { output += chunk.toString(); });
+      await new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', code => code === 0 ? resolve() : reject(Error(`Commercial QA failed (${code})`))); });
+      return JSON.parse(output);
+    }
+    const purchase = process.argv.includes('--commercial-only')
+      ? await runCommercial()
+      : process.argv.includes('--sheet-176-only')
       ? await require('./sheet-176-integration.cjs').runSheet176Tests({ db, browser, base, env, expect })
       : await require('./purchase-flow-integration.cjs').runPurchaseTests({ db, browser, base, env, expect });
-    const report = { engine: 'isolated SQLite + real Prisma Client + browser', results, purchase, realOrdersCreated: 0, paymentsCreated: 0, productDataUnchanged: true, productionConnections: 0 };
+    const report = { engine: 'isolated SQLite + real Prisma Client + browser', results, purchase, realOrdersCreated: 0, realPaymentsCreated: 0, isolatedOrdersCreated: await db.order.count(), isolatedPaymentsCreated: await db.transferPayment.count(), productDataUnchanged: true, productionConnections: 0 };
     const reportDir = process.argv.includes('--sheet-176-only') ? 'output/sheet-176' : 'output/cart-qa';
     await fs.mkdir(reportDir, { recursive: true });
     await fs.writeFile(`${reportDir}/results.json`, JSON.stringify(report, null, 2));

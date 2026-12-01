@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
 import { getOperationalOrderStatus } from "@/lib/order-status";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { commercialPending } from "@/lib/commercial-review";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function OrdersPage() {
 
   const orders = await prisma.order.findMany({
     where: { customerId: user.customer.id },
-    include: { payment: true },
+    include: { payment: true, checkoutRecord: true },
     orderBy: { createdAt: "desc" },
   });
 
@@ -60,7 +61,7 @@ export default async function OrdersPage() {
                     <div className="flex flex-col gap-2 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <span className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Pedido</span>
-                        <StatusBadge kind="order" status={getOperationalOrderStatus(order.status)} />
+                        {commercialPending(order) && getOperationalOrderStatus(order.status) === "PENDING_TRANSFER" ? <span>Pendiente de confirmación comercial</span> : <StatusBadge kind="order" status={getOperationalOrderStatus(order.status)} />}
                       </div>
                       {order.payment ? (
                         <div className="flex items-center justify-end gap-2">

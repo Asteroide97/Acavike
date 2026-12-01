@@ -217,7 +217,7 @@ export async function uploadTransferReceiptAction(formData: FormData) {
   });
 
   if (!result.ok) {
-    redirect(appendSearchParam(redirectTo, { receiptError: result.code }));
+    redirect(appendSearchParam(redirectTo, { receiptError: result.code, receiptMessage: result.message }));
   }
 
   revalidatePath("/admin/pagos");

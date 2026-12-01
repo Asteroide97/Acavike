@@ -34,7 +34,7 @@ export async function getOrderDetailsRepository(orderNumber: string) {
 
 export async function listAdminOrdersRepository() {
   if (DEMO_MODE) {
-    return [...demoOrders].sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
+    return [...demoOrders].map(order => ({ ...order, checkoutRecord: null })).sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
   }
 
   if (!DATABASE_ENABLED) {
@@ -45,6 +45,7 @@ export async function listAdminOrdersRepository() {
     include: {
       customer: true,
       payment: true,
+      checkoutRecord: true,
     },
     orderBy: { createdAt: "desc" },
   });

@@ -6,7 +6,10 @@ import { getCartTotals, getOrCreateCart } from "@/lib/cart";
 import { getOrderDetails, getSiteSettingsMap } from "@/lib/site";
 import { DEMO_MODE } from "@/lib/config";
 import { CART_COOKIE } from "@/lib/constants";
-import { checkoutSessionHash } from "@/lib/repositories/checkout";
+import { ownsPurchase } from "@/lib/order-ownership";
+import { proposalFrom, transferEnabled } from "@/lib/commercial-review";
+import { acceptCommercialAction } from "@/lib/actions/commercial";
+import { ORDER_STATUS_LABELS, TRANSFER_STATUS_LABELS } from "@/lib/constants";
 import { parseShippingRules } from "@/lib/checkout-policy";
 import { quantityError, referenceObject, salePolicy } from "@/lib/sales";
 import { CheckoutForm } from "@/components/auth/checkout-form";
@@ -26,15 +29,31 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
     const order = await getOrderDetails(number);
     const record = order && "checkoutRecord" in order ? order.checkoutRecord : null;
     const sessionId = (await cookies()).get(CART_COOKIE)?.value;
-    const owns = order && (DEMO_MODE || (user ? ["ADMIN", "SUPERADMIN"].includes(user.role) || order.customerId === user.customer?.id : record && sessionId && record.sessionHash === checkoutSessionHash(sessionId)));
+    const owns = order && (DEMO_MODE || ownsPurchase(order, user, sessionId));
     if (!order || !owns) return <div className="section-shell py-10"><EmptyState title="Pedido no disponible" description="Inicia sesión con la cuenta del pedido o utiliza la sesión en la que lo creaste." actionHref="/mi-cuenta" actionLabel="Mi cuenta" /></div>;
     const snapshot = referenceObject(record?.snapshot);
     const fiscal = referenceObject(snapshot.fiscal);
-    const ready = Boolean(record?.shippingStatus === "CONFIRMED" && snapshot.paymentReady === true && order.payment);
+    const ready = transferEnabled(order);
+    const proposal = proposalFrom(snapshot);
     return <div className="section-shell space-y-6 py-10">
       <h1 className="text-3xl font-bold">Pedido generado: {order.orderNumber}</h1>
       <p>{formatDate(order.createdAt)} · {order.deliveryMethod}</p>
-      <p>Estado del pedido: {order.status === "PENDING_TRANSFER" ? "Pendiente de confirmación comercial" : order.status}</p>
+      <p>Estado del pedido: {!ready && order.status === "PENDING_TRANSFER" ? "Pendiente de confirmación comercial" : ORDER_STATUS_LABELS[order.status]}</p>
+      {one(params.commercialError) ? <p role="alert">{one(params.commercialError)}</p> : null}
+      {proposal && !ready ? <section className="surface space-y-3 p-5" aria-label="Revisión del importe">
+        <h2 className="text-xl font-semibold">Revisión del importe</h2>
+        <p>Importe que viste al generar el pedido: {formatCurrency(order.total)}</p>
+        <ul className="space-y-1">{proposal.items.map(line => {
+          const item = order.items.find(item => item.id === line.id);
+          return <li key={line.id}>{item?.name || line.id}: {item?.quantity} × {formatCurrency(line.unitPrice)} por unidad {line.basis === "EXCLUDED" ? "sin IVA" : "con IVA"}</li>;
+        })}</ul>
+        <p>Propuesta: subtotal {formatCurrency(proposal.net)} · IVA {formatCurrency(proposal.tax)} · Envío {formatCurrency(proposal.shipping)} · Total {formatCurrency(proposal.total)}</p>
+        {proposal.requiresAcceptance && !proposal.acceptedAt ? <form action={acceptCommercialAction} className="space-y-3">
+          <input type="hidden" name="orderId" value={order.id} /><input type="hidden" name="orderNumber" value={order.orderNumber} /><input type="hidden" name="digest" value={proposal.digest} />
+          <p>El desglose ha cambiado. Aceptarlo no realiza ni confirma un pago.</p>
+          <button className="public-btn">Aceptar nuevo importe y desglose</button>
+        </form> : <p>{proposal.acceptedAt ? "Aceptación recibida. Falta la confirmación final del equipo comercial." : "El equipo debe habilitar la transferencia. No transfieras todavía."}</p>}
+      </section> : null}
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="surface space-y-3 p-5"><h2 className="text-xl font-semibold">Productos</h2>{order.items.map(item => <p key={item.id}>{item.quantity} × {item.name} · {item.sku} · {formatCurrency(item.total)}</p>)}
           <p>Mercancía sin IVA: {formatCurrency(record ? order.subtotal : Number(order.subtotal) - Number(order.tax))}</p><p>IVA: {formatCurrency(order.tax)}</p>
@@ -46,14 +65,15 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
         <section className="surface space-y-4 p-5">
           {ready && order.payment ? <>
             <h2 className="text-xl font-semibold">Instrucciones de transferencia</h2>
+            <p>Pago: {TRANSFER_STATUS_LABELS[order.payment.status]}</p>
             <p>Banco: {order.payment.bankName}</p><p>Beneficiario: {order.payment.beneficiary}</p><p>CLABE: {order.payment.clabe}</p><p>Referencia: {order.payment.reference}</p><p>Total confirmado: {formatCurrency(order.total)}</p>
             {one(params.receipt) ? <p role="status">Comprobante recibido.</p> : null}
-            {one(params.receiptError) ? <p role="alert">{getTransferReceiptErrorMessage(one(params.receiptError))}</p> : null}
-            <form action={uploadTransferReceiptAction} className="space-y-3">
+            {one(params.receiptError) ? <p role="alert">{one(params.receiptMessage) || getTransferReceiptErrorMessage(one(params.receiptError))}</p> : null}
+            {["PENDING", "REJECTED"].includes(order.payment.status) ? <form action={uploadTransferReceiptAction} className="space-y-3">
               <input type="hidden" name="orderNumber" value={order.orderNumber} /><input type="hidden" name="redirectTo" value={`/checkout?orden=${order.orderNumber}`} />
               <label className="block">Referencia<input className="public-input" name="reference" defaultValue={order.payment.reference || order.orderNumber} /></label>
               <label className="block">Comprobante<input className="block w-full" type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp" /></label><button className="public-btn">Enviar comprobante</button>
-            </form>
+            </form> : <p>{order.payment.status === "IN_REVIEW" ? "Tu comprobante está en revisión. No es necesario volver a enviarlo." : "El pago ya fue revisado; no se admiten más comprobantes."}</p>}
           </> : <><h2 className="text-xl font-semibold">Confirmación comercial pendiente</h2><p>{record?.shippingStatus !== "CONFIRMED" ? "Envío por cotizar. No realices una transferencia hasta que confirmemos el flete y el importe definitivo." : "El equipo debe verificar la configuración de pago y los precios antes de habilitar la transferencia."}</p></>}
         </section>
       </div>

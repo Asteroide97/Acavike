@@ -13,6 +13,8 @@ import { OPERATIONAL_ORDER_STATUSES, WAREHOUSE_OPERATIONAL_STATUSES, getOperatio
 import { getAdminOrderByIdRepository } from "@/lib/repositories/orders";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { referenceObject } from "@/lib/sales";
+import { commercialPending } from "@/lib/commercial-review";
+import { CommercialReview } from "@/components/admin/commercial-review";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +58,7 @@ export default async function OrderDetailAdminPage({
       />
 
       <AdminFlash searchParams={resolvedSearchParams} />
+      {["ADMIN", "SUPERADMIN"].includes(user.role) ? <CommercialReview order={order} /> : null}
       {order.checkoutRecord ? <section className="space-y-2 rounded-xl border bg-white p-5">
         <h2 className="text-xl font-semibold">Envío y solicitud de factura</h2>
         <p>Envío: {order.checkoutRecord.shippingStatus === "CONFIRMED" ? formatCurrency(order.checkoutRecord.shippingCost ?? 0) : "Por cotizar; no solicitar transferencia"}</p>
@@ -72,7 +75,7 @@ export default async function OrderDetailAdminPage({
             <div className="flex flex-wrap items-center gap-3">
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Operación</p>
-                <StatusBadge kind="order" status={operationalStatus} />
+                {commercialPending(order) && operationalStatus === "PENDING_TRANSFER" ? <span>Pendiente de confirmación comercial</span> : <StatusBadge kind="order" status={operationalStatus} />}
               </div>
               {order.payment ? (
                 <div className="space-y-1">
@@ -112,7 +115,7 @@ export default async function OrderDetailAdminPage({
               <div className="space-y-2 text-sm">
                 <p>
                   <span className="font-semibold">Estado operativo actual:</span>{" "}
-                  {ORDER_STATUS_LABELS[operationalStatus]}
+                  {commercialPending(order) && operationalStatus === "PENDING_TRANSFER" ? "Pendiente de confirmación comercial" : ORDER_STATUS_LABELS[operationalStatus]}
                 </p>
                 <p className="text-muted-foreground">
                   Cambia únicamente el avance operativo del pedido. El pago se revisa por separado.
@@ -125,7 +128,7 @@ export default async function OrderDetailAdminPage({
                   <Select name="status" defaultValue={operationalStatus}>
                     {allowedOperationalStatuses.map((status) => (
                       <option key={status} value={status}>
-                        {ORDER_STATUS_LABELS[status]}
+                        {commercialPending(order) && status === "PENDING_TRANSFER" ? "Pendiente de confirmación comercial" : ORDER_STATUS_LABELS[status]}
                       </option>
                     ))}
                   </Select>
@@ -192,7 +195,7 @@ export default async function OrderDetailAdminPage({
                 <p>
                   <span className="font-semibold">Comprobante:</span>{" "}
                   {order.payment.receiptUrl ? (
-                    <a href={order.payment.receiptUrl} target="_blank" rel="noreferrer" className="font-semibold text-primary">
+                    <a href={`/api/orders/${encodeURIComponent(order.orderNumber)}/receipt`} target="_blank" rel="noreferrer" className="font-semibold text-primary">
                       Ver archivo
                     </a>
                   ) : (

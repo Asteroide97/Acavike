@@ -445,11 +445,15 @@ export async function reviewTransferPaymentAction(formData: FormData) {
 
   const payment = await prisma.transferPayment.findUnique({
     where: { id: paymentId },
-    include: { order: true },
+    include: { order: { include: { checkoutRecord: true } } },
   });
 
   if (!payment) {
     redirect("/admin/pagos");
+  }
+
+  if (payment.order.checkoutRecord && referenceObject(payment.order.checkoutRecord.snapshot).paymentReady !== true) {
+    redirectWithMessage(redirectTo, { error: "Primero completa la confirmación comercial del pedido. No se modificó el pago." });
   }
 
   if (!allowedStatuses.includes(status)) {

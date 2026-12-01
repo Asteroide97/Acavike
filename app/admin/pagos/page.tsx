@@ -68,7 +68,7 @@ export default async function PaymentsPage({
                 <p>
                   <span className="font-semibold">Comprobante:</span>{" "}
                   {payment.receiptUrl ? (
-                    <a href={payment.receiptUrl} target="_blank" rel="noreferrer" className="font-semibold text-primary">
+                    <a href={`/api/orders/${encodeURIComponent(payment.order.orderNumber)}/receipt`} target="_blank" rel="noreferrer" className="font-semibold text-primary">
                       Ver archivo
                     </a>
                   ) : (

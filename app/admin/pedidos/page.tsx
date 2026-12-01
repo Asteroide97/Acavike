@@ -8,6 +8,7 @@ import { ORDER_ROLES } from "@/lib/constants";
 import { requireUser } from "@/lib/auth";
 import { getOperationalOrderStatus } from "@/lib/order-status";
 import { listAdminOrdersRepository } from "@/lib/repositories/orders";
+import { commercialPending } from "@/lib/commercial-review";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -61,10 +62,10 @@ export default async function OrdersAdminPage({
                 </TableCell>
                 <TableCell>{formatCurrency(order.total)}</TableCell>
                 <TableCell>
-                  <StatusBadge kind="order" status={getOperationalOrderStatus(order.status)} />
+                  {commercialPending(order) && getOperationalOrderStatus(order.status) === "PENDING_TRANSFER" ? <span>Pendiente de confirmación comercial</span> : <StatusBadge kind="order" status={getOperationalOrderStatus(order.status)} />}
                 </TableCell>
                 <TableCell>
-                  {order.payment ? <StatusBadge kind="payment" status={order.payment.status} /> : "Sin registro"}
+                  {order.payment ? <StatusBadge kind="payment" status={order.payment.status} /> : commercialPending(order) ? "Confirmación comercial pendiente" : "Sin registro"}
                 </TableCell>
                 <TableCell>{formatDate(order.createdAt)}</TableCell>
                 <TableCell>

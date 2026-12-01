@@ -6,6 +6,9 @@ import { getOperationalOrderStatus } from "@/lib/order-status";
 import { getOrderDetails } from "@/lib/site";
 import { getTransferReceiptErrorMessage } from "@/lib/transfer-receipts";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import Link from "next/link";
+import { ownsPurchase } from "@/lib/order-ownership";
+import { commercialPending, transferEnabled } from "@/lib/commercial-review";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +37,7 @@ export default async function OrderDetailPage({
     notFound();
   }
 
-  if (user.customer?.id !== order.customerId && user.role === "CUSTOMER") {
+  if (!ownsPurchase(order, user)) {
     notFound();
   }
 
@@ -56,7 +59,7 @@ export default async function OrderDetailPage({
             <div className="flex flex-wrap gap-3">
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Pedido</p>
-                <StatusBadge kind="order" status={operationalStatus} />
+                {commercialPending(order) && operationalStatus === "PENDING_TRANSFER" ? <span>Pendiente de confirmación comercial</span> : <StatusBadge kind="order" status={operationalStatus} />}
               </div>
               {order.payment ? (
                 <div className="space-y-1">
@@ -74,7 +77,7 @@ export default async function OrderDetailPage({
           ) : null}
           {receiptError ? (
             <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-              {getTransferReceiptErrorMessage(receiptError)}
+              {getSingleValue((await searchParams).receiptMessage) || getTransferReceiptErrorMessage(receiptError)}
             </div>
           ) : null}
 
@@ -95,7 +98,8 @@ export default async function OrderDetailPage({
             ))}
           </div>
 
-          {order.payment ? (
+          {!transferEnabled(order) ? <p className="mt-6"><Link className="font-semibold text-primary underline" href={`/checkout?orden=${encodeURIComponent(order.orderNumber)}`}>Consultar confirmación comercial y revisar importe</Link></p> : null}
+          {transferEnabled(order) && order.payment && ["PENDING", "REJECTED"].includes(order.payment.status) ? (
             <form action={async (formData) => {
               "use server";
               const { uploadTransferReceiptAction } = await import("@/lib/actions/cart");
@@ -130,7 +134,7 @@ export default async function OrderDetailPage({
             <div className="space-y-3 text-sm">
               <div className="flex items-center justify-between">
                 <span>Estado del pedido</span>
-                <StatusBadge kind="order" status={operationalStatus} />
+                {commercialPending(order) && operationalStatus === "PENDING_TRANSFER" ? <span>Pendiente de confirmación comercial</span> : <StatusBadge kind="order" status={operationalStatus} />}
               </div>
               {order.payment ? (
                 <div className="flex items-center justify-between">
